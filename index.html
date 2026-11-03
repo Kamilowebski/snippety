@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Komendy i snippety</title>
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f4f7f9">
+<meta name="apple-mobile-web-app-title" content="Komendy">
+<link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="https://cdn.tailwindcss.com/3.4.17?plugins=forms"></script>
+<script>
+tailwind.config = { theme: { extend: { colors: { page: '#f4f7f9' } } } };
+</script>
+<script src="https://kamilowebski.github.io/hub/apps.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+</head>
+<body class="min-h-screen bg-page text-sm text-slate-900 antialiased has-[dialog[open]]:overflow-hidden">
+
+<main class="mx-auto max-w-7xl space-y-6 px-4 py-8">
+
+  <!-- Nagłówek -->
+  <header class="flex flex-wrap items-start justify-between gap-4">
+    <div class="min-w-0">
+      <h1 class="text-2xl font-semibold tracking-tight">Komendy i snippety</h1>
+      <p id="licznik" class="text-sm text-slate-600"></p>
+      <p id="userBox" class="mt-1 flex hidden items-center gap-1.5 text-xs text-slate-600"><svg class="h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span id="u-email" class="min-w-0 truncate"></span></p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <div id="sessionActions" class="flex hidden flex-wrap items-center gap-2">
+        <button id="b-dodaj" type="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 border-blue-600 bg-blue-600 text-white shadow-sm hover:border-blue-700 hover:bg-blue-700"><svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Dodaj</button>
+        <button id="b-wyloguj" type="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 border-slate-300 bg-white text-slate-900 hover:bg-slate-50" title="Wyloguj"><svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="hidden sm:inline">Wyloguj</span></button>
+      </div>
+      <div id="hub-apps"></div>
+    </div>
+  </header>
+
+  <!-- Logowanie (widoczne tylko bez sesji) -->
+  <section id="auth" class="mx-auto hidden w-full max-w-md rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+    <h2 class="text-lg font-semibold">Logowanie</h2>
+    <p class="mt-1 mb-4 text-sm text-slate-600">Zaloguj się, aby zobaczyć swoje komendy.</p>
+    <div id="auth-blad" class="mb-4 hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></div>
+    <div class="mb-4">
+      <label class="mb-1.5 block text-[13px] font-medium text-slate-900" for="a-email">E-mail</label>
+      <input id="a-email" type="email" autocomplete="email" class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20">
+    </div>
+    <div class="mb-4">
+      <label class="mb-1.5 block text-[13px] font-medium text-slate-900" for="a-haslo">Hasło</label>
+      <input id="a-haslo" type="password" autocomplete="current-password" class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20">
+    </div>
+    <button id="a-wyslij" type="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 border-blue-600 bg-blue-600 text-white shadow-sm hover:border-blue-700 hover:bg-blue-700 w-full">Zaloguj się</button>
+  </section>
+
+  <!-- Aplikacja -->
+  <div id="app" class="hidden space-y-6">
+    <section class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4" aria-label="Wyszukiwanie i filtrowanie">
+      <div>
+        <label class="mb-1.5 block text-[13px] font-medium text-slate-900" for="szukaj">Szukaj</label>
+        <input id="szukaj" type="search" autocomplete="off" placeholder="Tytuł, komenda, opis, tagi…" class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20">
+      </div>
+      <div id="filtry" class="flex flex-wrap gap-1.5" aria-label="Filtr języka"></div>
+    </section>
+
+    <div id="lista" class="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+    <div id="pusto" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-600"></div>
+  </div>
+</main>
+
+<!-- Modal: snippet -->
+<dialog id="modal" class="m-auto w-[calc(100%-1rem)] max-w-[560px] max-h-[calc(100dvh-1rem)] rounded-2xl border-0 bg-transparent p-0 text-slate-900 backdrop:bg-slate-900/40 sm:w-[calc(100%-2rem)]">
+  <form id="form" class="max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-xl sm:max-h-[calc(100dvh-3rem)] sm:p-6">
+    <h2 id="m-tytul" class="mb-5 text-lg font-semibold text-slate-900">Nowy snippet</h2>
+    <div id="m-blad" class="mb-4 hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></div>
+    <div class="flex gap-3 max-sm:flex-col max-sm:gap-0 [&>*]:min-w-0">
+      <div class="mb-4 flex-1">
+        <label class="mb-1.5 block text-[13px] font-medium text-slate-900" for="f-tytul">Tytuł</label>
+        <input id="f-tytul" required maxlength="200" class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20">
+      </div>
+      <div class="mb-4 sm:w-40">
+        <label class="mb-1.5 block text-[13px] font-medium text-slate-900" for="f-jezyk">Język</label>
+        <select id="f-jezyk" class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 pr-8"></select>
+      </div>
+    </div>
+    <div class="mb-4">
+      <label class="mb-1.5 block text-[13px] font-medium text-slate-900" for="f-tresc">Komenda / kod</label>
+      <textarea id="f-tresc" required rows="8" spellcheck="false" class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 resize-y font-mono text-xs"></textarea>
+    </div>
+    <div class="mb-4">
+      <label class="mb-1.5 block text-[13px] font-medium text-slate-900" for="f-opis">Opis (opcjonalnie)</label>
+      <textarea id="f-opis" rows="2" class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 resize-y"></textarea>
+    </div>
+    <div class="mb-4">
+      <label class="mb-1.5 block text-[13px] font-medium text-slate-900" for="f-tagi">Tagi (oddzielone przecinkami)</label>
+      <input id="f-tagi" maxlength="200" class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20">
+    </div>
+    <div class="mt-6 flex flex-wrap justify-end gap-2 max-sm:[&>button]:flex-auto">
+      <button type="button" id="m-anuluj" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 border-slate-300 bg-white text-slate-900 hover:bg-slate-50">Anuluj</button>
+      <button type="submit" id="m-zapisz" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 border-blue-600 bg-blue-600 text-white shadow-sm hover:border-blue-700 hover:bg-blue-700">Zapisz</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Modal: potwierdzenie -->
+<dialog id="cfmModal" class="m-auto w-[calc(100%-1rem)] max-w-[400px] max-h-[calc(100dvh-1rem)] rounded-2xl border-0 bg-transparent p-0 text-slate-900 backdrop:bg-slate-900/40 sm:w-[calc(100%-2rem)]">
+  <div class="rounded-2xl bg-white p-4 shadow-xl sm:p-6">
+    <p id="cfmMsg" class="mb-6 text-sm"></p>
+    <div class="flex flex-wrap justify-end gap-2 max-sm:[&>button]:flex-auto">
+      <button type="button" id="cfmNo" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 border-slate-300 bg-white text-slate-900 hover:bg-slate-50">Anuluj</button>
+      <button type="button" id="cfmOk" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 border-red-600 bg-red-600 text-white hover:brightness-95">Usuń</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 z-[1000] max-w-[calc(100vw-2rem)] -translate-x-1/2 translate-y-4 rounded-lg bg-slate-900 px-4 py-2.5 text-sm text-white opacity-0 shadow-xl transition" role="status" aria-live="polite"></div>
+
+<script>
+// ===== Konfiguracja =====
+const SB_URL = 'https://jccbausmoykoqohfuyqw.supabase.co'; // Supabase > Project Settings > API
+const SB_KEY = 'sb_publishable_xv8yXGbIiF44_6KjWo8uFg_4Mg4PS8P'; // klucz publishable (publiczny), NIE service_role
+const TABELA = 'snippety';
+const LS_FILTR = 'snippety_filtr';
+
+// klasy wspólnych komponentów (takie same jak w pozostałych stronach)
+const BTN_S = 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 border-slate-300 bg-white text-slate-900 hover:bg-slate-50';
+const CHIP = 'inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors';
+const CHIP_ON = 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700';
+const CHIP_OFF = 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900';
+const ICON_BTN = 'inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900';
+const I_COPY = '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>';
+const I_EDIT = '<path d="M4 20h4L19 9l-4-4L4 16z"/>';
+const I_TRASH = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>';
+const svg = (d) => `<svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+
+// języki: [etykieta, klasa odznaki]
+const JEZYKI = {
+  powershell: ['PowerShell', 'bg-sky-100 text-sky-800'],
+  cmd:        ['CMD',        'bg-slate-200 text-slate-900'],
+  bash:       ['Bash / SSH', 'bg-emerald-100 text-emerald-800'],
+  sql:        ['SQL',        'bg-amber-100 text-amber-800'],
+  inne:       ['Inne',       'bg-slate-100 text-slate-600']
+};
+
+// ===== Stan =====
+const db = supabase.createClient(SB_URL, SB_KEY);
+let dane = [];
+let filtr = 'wszystkie';
+let edytowaneId = null;
+
+const $ = (id) => document.getElementById(id);
+
+// Escapowanie danych użytkownika
+function esc(t) {
+  return String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function pokaz(el, tekst) { el.textContent = tekst; el.classList.remove('hidden'); }
+function ukryj(el) { el.classList.add('hidden'); }
+
+// Toast
+let toastT;
+function toast(msg, ms = 2000) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('opacity-100', '!translate-y-0');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove('opacity-100', '!translate-y-0'), ms);
+}
+
+// Kopiowanie do schowka (z awaryjnym wariantem dla http)
+function kopiuj(tekst, etykieta) {
+  const ok = () => toast('Skopiowano: ' + etykieta);
+  const fb = () => {
+    const ta = document.createElement('textarea');
+    ta.value = tekst; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); ok(); } catch (e) { toast('Nie udało się skopiować'); }
+    ta.remove();
+  };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(tekst).then(ok, fb);
+  else fb();
+}
+
+// Okno potwierdzenia
+function askConfirm(msg, okLabel = 'OK') {
+  const dlg = $('cfmModal');
+  $('cfmMsg').textContent = msg;
+  $('cfmOk').textContent = okLabel;
+  return new Promise((resolve) => {
+    let ok = false;
+    const onClose = () => { dlg.removeEventListener('close', onClose); resolve(ok); };
+    $('cfmOk').onclick = () => { ok = true; dlg.close(); };
+    $('cfmNo').onclick = () => dlg.close();
+    dlg.addEventListener('close', onClose);
+    dlg.showModal();
+  });
+}
+$('cfmModal').addEventListener('click', (e) => { if (e.target === $('cfmModal')) $('cfmModal').close(); });
+
+// ===== Widok: logowanie / aplikacja =====
+function setSession(sesja) {
+  const on = !!sesja;
+  $('auth').classList.toggle('hidden', on);
+  $('app').classList.toggle('hidden', !on);
+  $('sessionActions').classList.toggle('hidden', !on);
+  $('userBox').classList.toggle('hidden', !on);
+  $('u-email').textContent = on ? (sesja.user.email || '') : '';
+}
+
+// ===== Logowanie (konta zakłada administrator w Supabase) =====
+$('a-wyslij').onclick = async () => {
+  ukryj($('auth-blad'));
+  const email = $('a-email').value.trim(), haslo = $('a-haslo').value;
+  if (!email || !haslo) return pokaz($('auth-blad'), 'Podaj e-mail i hasło.');
+  $('a-wyslij').disabled = true;
+  const { error } = await db.auth.signInWithPassword({ email, password: haslo });
+  $('a-wyslij').disabled = false;
+  if (error) pokaz($('auth-blad'), 'Nie udało się zalogować: ' + error.message);
+};
+$('a-haslo').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('a-wyslij').click(); });
+$('b-wyloguj').onclick = () => db.auth.signOut();
+
+db.auth.onAuthStateChange((_ev, sesja) => {
+  setSession(sesja);
+  if (sesja) laduj();
+  else { dane = []; $('a-haslo').value = ''; }
+});
+
+// ===== Dane =====
+async function laduj() {
+  const { data, error } = await db.from(TABELA).select('*').order('created_at', { ascending: false });
+  if (error) { dane = []; pokaz($('pusto'), 'Nie udało się pobrać danych: ' + error.message); return; }
+  dane = data;
+  rysuj();
+}
+
+function rysuj() {
+  const q = $('szukaj').value.trim().toLowerCase();
+  const wyniki = dane.filter((r) => {
+    if (filtr !== 'wszystkie' && r.jezyk !== filtr) return false;
+    if (!q) return true;
+    return [r.tytul, r.tresc, r.opis, r.tagi].join(' ').toLowerCase().includes(q);
+  });
+  $('licznik').textContent = wyniki.length + ' z ' + dane.length + ' snippetów';
+
+  // Filtry z licznikami
+  const opcje = [['wszystkie', 'Wszystkie']].concat(Object.entries(JEZYKI).map(([k, v]) => [k, v[0]]));
+  $('filtry').innerHTML = opcje.map(([k, n]) => {
+    const ile = k === 'wszystkie' ? dane.length : dane.filter((r) => r.jezyk === k).length;
+    return `<button type="button" data-filtr="${k}" class="${CHIP} ${filtr === k ? CHIP_ON : CHIP_OFF}">${esc(n)} ${ile}</button>`;
+  }).join('');
+
+  // Karty
+  $('lista').innerHTML = wyniki.map((r) => {
+    const j = JEZYKI[r.jezyk] || JEZYKI.inne;
+    const tagi = (r.tagi || '').split(',').map((s) => s.trim()).filter(Boolean);
+    return `<article class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0 space-y-1.5">
+          <h3 class="break-words font-semibold text-slate-900">${esc(r.tytul)}</h3>
+          <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium leading-none ${j[1]}">${esc(j[0])}</span>
+        </div>
+        <div class="flex shrink-0">
+          <button type="button" data-kopiuj="${r.id}" title="Kopiuj" aria-label="Kopiuj" class="${ICON_BTN}">${svg(I_COPY)}</button>
+          <button type="button" data-edytuj="${r.id}" title="Edytuj" aria-label="Edytuj" class="${ICON_BTN}">${svg(I_EDIT)}</button>
+          <button type="button" data-usun="${r.id}" title="Usuń" aria-label="Usuń" class="${ICON_BTN} hover:!bg-red-100 hover:!text-red-600">${svg(I_TRASH)}</button>
+        </div>
+      </div>
+      ${r.opis ? `<p class="mt-2 whitespace-pre-line break-words text-sm text-slate-600">${esc(r.opis)}</p>` : ''}
+      <pre class="mt-3 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-slate-100 p-3 font-mono text-xs text-slate-800">${esc(r.tresc)}</pre>
+      ${tagi.length ? `<div class="mt-3 flex flex-wrap gap-1.5">${tagi.map((t) => `<span class="inline-flex items-center rounded-md bg-slate-200 px-2 py-1 text-[11px] font-medium leading-none text-slate-900">#${esc(t)}</span>`).join('')}</div>` : ''}
+    </article>`;
+  }).join('');
+
+  // Pusty stan
+  const pusto = $('pusto');
+  if (wyniki.length) ukryj(pusto);
+  else pokaz(pusto, dane.length ? 'Brak wyników dla tego wyszukiwania.' : 'Nie masz jeszcze żadnych snippetów. Dodaj pierwszy przyciskiem u góry.');
+}
+
+// ===== Zdarzenia listy =====
+$('szukaj').addEventListener('input', rysuj);
+$('filtry').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-filtr]'); if (!b) return;
+  filtr = b.dataset.filtr;
+  try { localStorage.setItem(LS_FILTR, filtr); } catch (_) {}
+  rysuj();
+});
+$('lista').addEventListener('click', async (e) => {
+  const kp = e.target.closest('[data-kopiuj]'), ed = e.target.closest('[data-edytuj]'), us = e.target.closest('[data-usun]');
+  if (kp) { const r = dane.find((x) => x.id === kp.dataset.kopiuj); if (r) kopiuj(r.tresc, r.tytul); return; }
+  if (ed) return otworzModal(dane.find((r) => r.id === ed.dataset.edytuj));
+  if (us) {
+    if (!(await askConfirm('Usunąć ten snippet? Tej operacji nie można cofnąć.', 'Usuń'))) return;
+    const { error } = await db.from(TABELA).delete().eq('id', us.dataset.usun);
+    if (error) toast('Nie udało się usunąć: ' + error.message, 4000); else { toast('Usunięto'); laduj(); }
+  }
+});
+
+// ===== Modal =====
+$('f-jezyk').innerHTML = Object.entries(JEZYKI).map(([k, v]) => `<option value="${k}">${esc(v[0])}</option>`).join('');
+
+function otworzModal(r) {
+  edytowaneId = r ? r.id : null;
+  $('m-tytul').textContent = r ? 'Edytuj snippet' : 'Nowy snippet';
+  $('f-tytul').value = r?.tytul || '';
+  $('f-jezyk').value = r?.jezyk || (JEZYKI[filtr] ? filtr : 'powershell');
+  $('f-tresc').value = r?.tresc || '';
+  $('f-opis').value = r?.opis || '';
+  $('f-tagi').value = r?.tagi || '';
+  ukryj($('m-blad'));
+  $('modal').showModal();
+  setTimeout(() => $('f-tytul').focus(), 50);
+}
+$('b-dodaj').onclick = () => otworzModal(null);
+$('m-anuluj').onclick = () => $('modal').close();
+
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const rekord = {
+    tytul: $('f-tytul').value.trim(), jezyk: $('f-jezyk').value,
+    tresc: $('f-tresc').value.replace(/\s+$/, ''), opis: $('f-opis').value.trim(),
+    tagi: $('f-tagi').value.trim(), updated_at: new Date().toISOString()
+  };
+  if (!rekord.tytul || !rekord.tresc) return pokaz($('m-blad'), 'Podaj tytuł i treść komendy.');
+  $('m-zapisz').disabled = true;
+  const { error } = edytowaneId
+    ? await db.from(TABELA).update(rekord).eq('id', edytowaneId)
+    : await db.from(TABELA).insert(rekord); // user_id uzupełnia baza (auth.uid())
+  $('m-zapisz').disabled = false;
+  if (error) return pokaz($('m-blad'), 'Nie udało się zapisać: ' + error.message);
+  $('modal').close();
+  toast(edytowaneId ? 'Zapisano zmiany' : 'Dodano snippet');
+  laduj();
+});
+
+// ===== Start =====
+try { const f = localStorage.getItem(LS_FILTR); if (f === 'wszystkie' || JEZYKI[f]) filtr = f; } catch (_) {}
+</script>
+</body>
+</html>
